@@ -64,7 +64,7 @@ def _ensure_sample(
 
     if sampling_month is None:
         raise NotFoundError(f"sample {sample_no!r} does not exist")
-    validate_month(sampling_month)
+    sampling_month = validate_month(sampling_month)
     conn.execute(
         "INSERT INTO samples(sample_no, sampling_month, created_at) VALUES (?, ?, ?)",
         (sample_no, sampling_month, _now()),
@@ -78,7 +78,7 @@ def _ensure_sample(
 def create_sample(path: str, sample_no: str, sampling_month: str) -> tuple[dict, bool]:
     """Register a water sample with its immutable sampling month."""
     sample_no = _validate_identifier(sample_no, "sample_no")
-    validate_month(sampling_month)
+    sampling_month = validate_month(sampling_month)
     with db.write_transaction(path) as conn:
         existing = conn.execute(
             "SELECT sample_no, sampling_month, created_at FROM samples WHERE sample_no = ?",
@@ -191,7 +191,7 @@ def submit_report(
     if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
         raise DomainError("revision must be an integer >= 1")
     if sampling_month is not None:
-        validate_month(sampling_month)
+        sampling_month = validate_month(sampling_month)
 
     with db.write_transaction(path) as conn:
         sample = _ensure_sample(conn, sample_no, sampling_month)
@@ -493,7 +493,7 @@ def _check_summary_invariants(result: dict) -> None:
 
 def month_summary(path: str, month: str, threshold: int) -> dict:
     """Return bound counts and the retest list from a single committed snapshot."""
-    validate_month(month, "month")
+    month = validate_month(month, "month")
     validate_threshold(threshold)
     with db.read_transaction(path) as conn:
         result, _ = _summarize(conn, month, threshold)
@@ -502,7 +502,7 @@ def month_summary(path: str, month: str, threshold: int) -> dict:
 
 def retest_samples(path: str, month: str) -> dict:
     """Return only the samples awaiting retest for one month."""
-    validate_month(month, "month")
+    month = validate_month(month, "month")
     with db.read_transaction(path) as conn:
         summary = conn.execute(
             "SELECT retest_count FROM monthly_summary WHERE month = ?", (month,)

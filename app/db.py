@@ -81,6 +81,11 @@ CREATE TABLE IF NOT EXISTS monthly_max_hist (
     sample_count INTEGER NOT NULL CHECK (sample_count > 0),
     PRIMARY KEY (month, value)
 );
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version    TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL
+);
 """
 
 
@@ -101,7 +106,17 @@ def connect(path: str) -> sqlite3.Connection:
 
 
 def initialize(path: str) -> None:
-    """Create the database file, schema and persistent WAL settings."""
+    """Create the database file, schema, WAL settings and run migrations."""
+    create_schema(path)
+    # Imported lazily: migrations import domain helpers and must not create an
+    # import cycle with this module.
+    from .migrations import run_migrations
+
+    run_migrations(path)
+
+
+def create_schema(path: str) -> None:
+    """Create the database file, schema and persistent WAL settings only."""
     if path != ":memory:":
         parent = os.path.dirname(os.path.abspath(path))
         os.makedirs(parent, exist_ok=True)

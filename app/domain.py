@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Optional
 
@@ -37,6 +38,9 @@ class ConflictError(DomainError):
     """The request contradicts already stored immutable data."""
 
 
+# ``\d`` matches every Unicode decimal digit on purpose: the API historically
+# accepted full-width year digits (e.g. ``２０２６-11``). Accepted spellings are
+# canonicalised with :func:`normalize_month`, so only ASCII months are stored.
 _MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 
 # SQLite stores INTEGER as a signed 64-bit value; larger Python ints would be
@@ -54,11 +58,27 @@ def _check_endpoint(value: object, field: str) -> int:
     return value
 
 
-def validate_month(value: str, field: str = "sampling_month") -> str:
-    """Validate the fixed sampling month in ``YYYY-MM`` form."""
-    if not isinstance(value, str) or not _MONTH_RE.fullmatch(value):
+def normalize_month(value: str, field: str = "sampling_month") -> str:
+    """Return the canonical ASCII ``YYYY-MM`` form of an accepted month.
+
+    Every spelling previously accepted at the boundary is still accepted: the
+    four year digits may be any Unicode decimal digits (full-width ``２０２６``
+    included), while the separator stays an ASCII hyphen and the month part
+    stays two ASCII digits. Equal year/month numbers therefore map to the same
+    canonical month, and every response exposes the ASCII spelling only.
+    """
+    if not isinstance(value, str):
         raise DomainError(f"{field} must use YYYY-MM with a month from 01 to 12")
-    return value
+    match = _MONTH_RE.fullmatch(value)
+    if match is None:
+        raise DomainError(f"{field} must use YYYY-MM with a month from 01 to 12")
+    year = "".join(str(unicodedata.digit(char)) for char in match.group(1))
+    return f"{year}-{match.group(2)}"
+
+
+def validate_month(value: str, field: str = "sampling_month") -> str:
+    """Validate a sampling month and return its canonical ASCII ``YYYY-MM`` form."""
+    return normalize_month(value, field)
 
 
 def validate_threshold(value: int) -> int:

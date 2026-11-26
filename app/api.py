@@ -26,7 +26,12 @@ class SampleCreate(BaseModel):
         ...,
         pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
         examples=["2026-11"],
-        description="Fixed sampling month; cannot change after the sample is created.",
+        description=(
+            "Fixed sampling month; cannot change after the sample is created. "
+            "Year digits may be full-width (e.g. ２０２６-11); accepted "
+            "spellings with equal year/month numbers are the same month and "
+            "responses always return the ASCII form."
+        ),
     )
 
     model_config = {
@@ -78,7 +83,8 @@ class ReportSubmit(BaseModel):
         examples=[None],
         description=(
             "Optional month used only when this request creates the sample; it must "
-            "match the sample's fixed month otherwise."
+            "match the sample's fixed month otherwise. Full-width year digits are "
+            "accepted and canonicalised to ASCII."
         ),
     )
 
@@ -301,7 +307,14 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
         ),
     )
     def summary(
-        month: str = Query(..., examples=["2026-11"], description="Sampling month YYYY-MM."),
+        month: str = Query(
+            ...,
+            examples=["2026-11"],
+            description=(
+                "Sampling month YYYY-MM; full-width year digits are accepted and "
+                "treated as the same month, the response month is ASCII."
+            ),
+        ),
         threshold: int = Query(
             ...,
             examples=[20],
@@ -317,7 +330,14 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
         summary="Samples awaiting retest for a month",
     )
     def retest(
-        month: str = Query(..., examples=["2026-11"], description="Sampling month YYYY-MM."),
+        month: str = Query(
+            ...,
+            examples=["2026-11"],
+            description=(
+                "Sampling month YYYY-MM; full-width year digits are accepted and "
+                "treated as the same month, the response month is ASCII."
+            ),
+        ),
     ) -> dict:
         return service.retest_samples(path, month)
 
